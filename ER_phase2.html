@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ERシミュレーター Phase2｜EPOC2対応</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --red:#E24B4A;--red-l:#FCEBEB;--red-b:#F09595;
+  --green:#1D9E75;--green-l:#EAF3DE;--green-b:#97C459;--green-d:#27500A;
+  --amber:#BA7517;--amber-l:#FAEEDA;--amber-b:#EF9F27;
+  --orange:#D85A30;--orange-l:#FAECE7;
+  --blue:#185FA5;--blue-l:#E6F1FB;--blue-b:#85B7EB;
+  --purple:#6B3FA0;--purple-l:#F0EAF9;--purple-b:#C3A3E8;
+  --bg:#F7F6F3;--surface:#FFFFFF;--surface2:#F1EFE8;
+  --border:rgba(0,0,0,0.10);--border-s:rgba(0,0,0,0.18);
+  --text:#1A1917;--muted:#6B6A66;--hint:#9E9D9A;
+  --r:12px;--rs:8px;
+}
+html{background:var(--bg)}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.6}
+
+.app-header{position:sticky;top:0;z-index:100;background:rgba(247,246,243,0.93);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:0.5px solid var(--border);padding:11px 16px;display:flex;align-items:center;gap:10px}
+.er-badge{background:var(--purple);color:#fff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:5px;letter-spacing:.08em;font-family:'IBM Plex Mono',monospace}
+.header-title{font-size:13px;color:var(--muted);flex:1}
+.header-score{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)}
+.progress-wrap{height:3px;background:var(--surface2)}
+.progress-fill{height:100%;background:var(--purple);transition:width .5s cubic-bezier(.4,0,.2,1);width:0%}
+
+#home{padding:24px 16px 48px;max-width:520px;margin:0 auto}
+.home-hero{text-align:center;padding:28px 0 20px}
+.home-hero h1{font-size:22px;font-weight:700;margin-bottom:8px}
+.home-hero p{font-size:14px;color:var(--muted);line-height:1.7}
+.phase-tag{display:inline-block;background:var(--purple-l);border:1px solid var(--purple-b);color:var(--purple);font-size:12px;padding:3px 12px;border-radius:20px;margin-top:10px;font-family:'IBM Plex Mono',monospace}
+
+.section-head{font-size:12px;font-weight:700;color:var(--hint);letter-spacing:.07em;margin:24px 0 10px;font-family:'IBM Plex Mono',monospace}
+.scenario-list{display:flex;flex-direction:column;gap:8px}
+.scenario-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:14px 16px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:12px;-webkit-appearance:none;width:100%;text-align:left}
+.scenario-card:active{transform:scale(.98);background:var(--surface2)}
+.scenario-card.done{border-color:var(--purple-b);background:var(--purple-l)}
+.sc-icon{width:38px;height:38px;min-width:38px;border-radius:var(--rs);display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--surface2)}
+.scenario-card.done .sc-icon{background:#DDD0F5}
+.sc-body{flex:1}
+.sc-title{font-size:14px;font-weight:500}
+.sc-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.sc-tags{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+.sc-badge{font-size:10px;font-family:'IBM Plex Mono',monospace;padding:2px 7px;border-radius:4px;background:var(--surface2);color:var(--muted)}
+.scenario-card.done .sc-badge{background:#C8B8EC;color:#3A0F7A}
+.sc-arrow{color:var(--hint);font-size:16px}
+
+.progress-summary{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:8px;display:flex;align-items:center;gap:16px}
+.prog-ring{position:relative;width:56px;height:56px;flex-shrink:0}
+.prog-ring svg{width:56px;height:56px;transform:rotate(-90deg)}
+.prog-ring circle{fill:none;stroke-width:5}
+.prog-track{stroke:var(--surface2)}
+.prog-fill-circle{stroke:var(--purple);stroke-linecap:round;transition:stroke-dashoffset .8s ease}
+.prog-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.prog-text h3{font-size:15px;font-weight:500}
+.prog-text p{font-size:13px;color:var(--muted)}
+
+#sim{display:none;max-width:520px;margin:0 auto}
+.main{padding:20px 16px 48px}
+.screen{display:none}
+.screen.active{display:block;animation:fadeUp .25s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.step-indicator{display:flex;align-items:center;gap:5px;margin-bottom:18px}
+.step-dot{width:6px;height:6px;border-radius:50%;background:var(--border-s);transition:all .3s}
+.step-dot.done{background:var(--green)}
+.step-dot.cur{background:var(--purple);width:20px;border-radius:3px}
+.step-lbl{font-size:11px;color:var(--hint);margin-left:4px;font-family:'IBM Plex Mono',monospace}
+
+.patient-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:15px;margin-bottom:12px}
+.patient-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:11px}
+.patient-name{font-size:18px;font-weight:700}
+.patient-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.arrival-tag{font-size:11px;background:var(--red-l);color:var(--red);padding:3px 8px;border-radius:5px;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.vitals-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.vital{background:var(--surface2);border-radius:var(--rs);padding:8px 4px;text-align:center}
+.vital-val{font-size:14px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.vital-val.warn{color:var(--red)}
+.vital-val.ok{color:var(--green)}
+.vital-label{font-size:10px;color:var(--hint);margin-top:2px;line-height:1.3}
+
+.cc{background:var(--orange-l);border-left:3px solid var(--orange);border-radius:0 var(--rs) var(--rs) 0;padding:11px 14px;margin-bottom:12px;font-size:14px;color:#4A1B0C;line-height:1.7}
+.cc::before{content:'主訴';display:block;font-size:10px;font-weight:700;color:var(--orange);letter-spacing:.06em;margin-bottom:4px;font-family:'IBM Plex Mono',monospace}
+
+.info-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:13px 15px;margin-bottom:12px;font-size:13px;line-height:1.9}
+.card-lbl{font-size:10px;font-weight:700;color:var(--hint);letter-spacing:.08em;margin-bottom:7px;font-family:'IBM Plex Mono',monospace}
+.positive{color:var(--red);font-weight:500}
+
+/* 薬剤オーダーボックス */
+.drug-box{background:#0C1A2E;border-radius:var(--rs);padding:12px 14px;margin:10px 0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#7EC8E3;line-height:1.9}
+.drug-box .drug-title{color:#A8D8F0;font-weight:500;margin-bottom:6px;font-size:11px;letter-spacing:.06em}
+.drug-box .drug-item{color:#C8EAF8}
+.drug-box .drug-warn{color:#F7C948;font-size:11px;margin-top:4px}
+.drug-box .drug-note{color:#6B8F9E;font-size:11px;margin-top:2px}
+
+.info-note{background:var(--blue-l);border:0.5px solid var(--blue-b);border-radius:var(--rs);padding:10px 13px;margin-bottom:12px;font-size:13px;line-height:1.7;color:#042C53}
+.info-note .card-lbl{color:var(--blue)}
+
+.lab-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px}
+.lab-item{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rs);padding:9px 12px}
+.lab-name{font-size:11px;color:var(--muted);margin-bottom:2px}
+.lab-val{font-size:15px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.lab-val.abn{color:var(--red)}
+.lab-val.norm{color:var(--green)}
+.lab-unit{font-size:11px;color:var(--hint);font-weight:400}
+
+.sec-lbl{font-size:13px;font-weight:700;margin:18px 0 10px;padding-left:10px;border-left:3px solid var(--purple)}
+.multi-hint{font-size:12px;color:var(--hint);margin-bottom:9px}
+
+.choices{display:flex;flex-direction:column;gap:7px}
+.choice-btn{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rs);padding:12px 13px;text-align:left;font-size:14px;cursor:pointer;width:100%;color:var(--text);font-family:'Noto Sans JP',sans-serif;transition:all .15s;display:flex;align-items:flex-start;gap:10px;-webkit-appearance:none}
+.choice-btn:active{transform:scale(.98)}
+.choice-letter{width:26px;height:26px;min-width:26px;border-radius:50%;border:1.5px solid var(--border-s);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--muted);transition:all .15s;flex-shrink:0;margin-top:1px}
+.choice-btn.sel .choice-letter{background:#1A1917;border-color:#1A1917;color:#fff}
+.choice-btn.correct{background:var(--green-l);border-color:var(--green-b)}
+.choice-btn.correct .choice-letter{background:var(--green);border-color:var(--green);color:#fff}
+.choice-btn.wrong{background:var(--red-l);border-color:var(--red-b)}
+.choice-btn.wrong .choice-letter{background:var(--red);border-color:var(--red);color:#fff}
+.choice-btn.reveal{background:var(--green-l);border-color:var(--green-b)}
+.choice-btn.reveal .choice-letter{background:var(--green);border-color:var(--green);color:#fff}
+.choice-btn:disabled{cursor:default}
+
+.submit-btn{width:100%;margin-top:11px;background:var(--text);color:#fff;border:none;border-radius:var(--rs);padding:14px;font-size:15px;font-weight:500;cursor:pointer;font-family:'Noto Sans JP',sans-serif;transition:opacity .15s,transform .1s}
+.submit-btn:active{transform:scale(.98);opacity:.85}
+.submit-btn:disabled{background:var(--border-s);cursor:default}
+
+.feedback{border-radius:var(--rs);padding:13px;margin-top:11px;font-size:13px;line-height:1.8;display:none}
+.feedback.correct{background:var(--green-l);border:0.5px solid var(--green-b)}
+.feedback.partial{background:var(--amber-l);border:0.5px solid var(--amber-b)}
+.feedback.wrong{background:var(--red-l);border:0.5px solid var(--red-b)}
+.fb-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:4px;margin-bottom:7px;font-family:'IBM Plex Mono',monospace}
+.feedback.correct .fb-badge{background:var(--green);color:#fff}
+.feedback.partial .fb-badge{background:var(--amber);color:#fff}
+.feedback.wrong .fb-badge{background:var(--red);color:#fff}
+
+.next-btn{width:100%;margin-top:11px;background:var(--surface);border:1.5px solid var(--border-s);border-radius:var(--rs);padding:14px;font-size:15px;cursor:pointer;color:var(--text);font-family:'Noto Sans JP',sans-serif;font-weight:500;transition:background .15s;display:none}
+.next-btn:active{background:var(--surface2)}
+
+.outcome-card{background:var(--surface2);border-radius:var(--rs);padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}
+
+textarea{width:100%;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--rs);padding:11px 13px;font-size:14px;color:var(--text);resize:none;min-height:85px;font-family:'Noto Sans JP',sans-serif;margin-bottom:8px;line-height:1.6;-webkit-appearance:none}
+textarea:focus{outline:none;border-color:var(--border-s)}
+.ai-resp{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:14px;margin-top:11px;font-size:13px;line-height:1.8;display:none}
+.loading-dots{display:none;align-items:center;gap:8px;padding:13px 0;color:var(--muted);font-size:13px}
+.loading-dots.show{display:flex}
+.dot{width:5px;height:5px;background:var(--hint);border-radius:50%;animation:blink 1.2s infinite}
+.dot:nth-child(2){animation-delay:.2s}
+.dot:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-5px);opacity:1}}
+
+.final-wrap{padding:28px 0;text-align:center}
+.outcome-banner{display:inline-block;background:#F0EAF9;border:1px solid var(--purple-b);border-radius:var(--r);padding:12px 24px;margin-bottom:22px}
+.outcome-lbl{font-size:11px;color:var(--purple);font-weight:700;letter-spacing:.06em;font-family:'IBM Plex Mono',monospace}
+.outcome-txt{font-size:14px;margin-top:3px}
+.score-ring{width:110px;height:110px;margin:0 auto 14px;position:relative}
+.score-ring svg{width:110px;height:110px;transform:rotate(-90deg)}
+.score-ring circle{fill:none;stroke-width:7}
+.score-track{stroke:var(--surface2)}
+.score-fill{stroke:var(--purple);stroke-linecap:round;transition:stroke-dashoffset 1s ease}
+.score-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.score-denom{font-size:13px;color:var(--muted)}
+.final-msg{font-size:14px;color:var(--muted);margin-bottom:24px;line-height:1.7}
+.action-btns{display:flex;flex-direction:column;gap:9px}
+.btn-primary{background:var(--text);color:#fff;border:none;border-radius:var(--rs);padding:14px;font-size:15px;font-weight:500;cursor:pointer;font-family:'Noto Sans JP',sans-serif;width:100%}
+.btn-secondary{background:var(--surface);color:var(--text);border:1.5px solid var(--border-s);border-radius:var(--rs);padding:13px;font-size:14px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;width:100%}
+
+.diff-badge{font-size:11px;padding:2px 8px;border-radius:4px;font-family:'IBM Plex Mono',monospace}
+.diff-1{background:#E6F1FB;color:#185FA5}
+.diff-2{background:var(--amber-l);color:var(--amber)}
+.diff-3{background:var(--red-l);color:var(--red)}
+
+.epoc-label{display:inline-flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
+.epoc-pill{font-size:11px;background:var(--surface2);border:0.5px solid var(--border-s);border-radius:4px;padding:2px 8px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+
+/* KEY POINT box */
+.keypoint{background:var(--purple-l);border:0.5px solid var(--purple-b);border-radius:var(--rs);padding:10px 13px;margin:10px 0;font-size:12px;line-height:1.7;color:#3A0F7A}
+.keypoint::before{content:'🎯 KEY POINT';display:block;font-size:10px;font-weight:700;letter-spacing:.06em;margin-bottom:5px;font-family:'IBM Plex Mono',monospace}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <span class="er-badge">P2</span>
+  <span class="header-title" id="header-title">ERシミュレーター Phase2</span>
+  <span class="header-score" id="header-score"></span>
+</header>
+<div class="progress-wrap"><div class="progress-fill" id="progress"></div></div>
+
+<div id="home">
+  <div class="home-hero">
+    <h1>ERシミュレーター</h1>
+    <p>EPOC2準拠 Phase2｜準救急・重要疾患<br>薬剤量・処置手順の具体的理解を目標とする</p>
+    <span class="phase-tag">PHASE 2 — 10 SCENARIOS</span>
+  </div>
+
+  <div class="progress-summary">
+    <div class="prog-ring">
+      <svg viewBox="0 0 56 56">
+        <circle class="prog-track" cx="28" cy="28" r="23"/>
+        <circle class="prog-fill-circle" id="home-ring" cx="28" cy="28" r="23" stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+      </svg>
+      <div class="prog-num" id="home-prog-num">0/10</div>
+    </div>
+    <div class="prog-text">
+      <h3>学習進捗</h3>
+      <p id="home-prog-text">まだシナリオを開始していません</p>
+    </div>
+  </div>
+
+  <div class="section-head">PHASE 2 ── 準救急・重要疾患シナリオ</div>
+  <div class="scenario-list" id="scenario-list"></div>
+</div>
+
+<div id="sim">
+  <div class="main" id="sim-main"></div>
+</div>
+
+<script>
+const SCENARIOS = [
+  // ============================================================
+  // 1. アナフィラキシー
+  // ============================================================
+  {
+    id:'anaphylaxis',
+    icon:'🐝',
+    title:'アナフィラキシーショック',
+    subtitle:'蕁麻疹・ショック → アナフィラキシー',
+    epoc:['ショック','発疹'],
+    difficulty:3,
+    outcome:'アドレナリン筋注・輸液蘇生 → 経過観察入院',
+    patient:{name:'吉田 涼子',age:28,sex:'女性',transport:'救急車',time:'13:22'},
+    vitals:[
+      {val:'37.1°C',label:'体温',warn:false},
+      {val:'118',label:'脈拍/分',warn:true},
+      {val:'78/44',label:'血圧 mmHg',warn:true},
+      {val:'93%',label:'SpO₂',warn:true}
+    ],
+    cc:'昼食後15分で全身に蕁麻疹が出現し、顔が腫れてきた。呼吸が苦しい。エビを食べた。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. アナフィラキシーと診断した。直ちに行うべき対応は？（複数選択）',
+        choices:[
+          {l:'A',text:'アドレナリン 0.3〜0.5mg を大腿前外側に筋注（最優先）'},
+          {l:'B',text:'仰臥位・下肢挙上（ショック体位）+ 酸素投与'},
+          {l:'C',text:'まず抗ヒスタミン薬（ポララミン）を静注してから経過観察'},
+          {l:'D',text:'末梢ルート確保・生理食塩水急速輸液（輸液蘇生）'},
+        ],
+        correct:['A','B','D'],
+        feedback:{
+          correct:'正解！アナフィラキシーの第一選択はアドレナリン筋注（成人0.3〜0.5mg、大腿前外側）です。抗ヒスタミン薬（C）は補助的治療であり第一選択ではありません。アドレナリン投与を遅らせる最大の原因です。投与後5〜15分で効果不十分なら繰り返し投与可。',
+          partial:'A・B・Dが正解。Cが誤り。抗ヒスタミン薬はアナフィラキシーの主症状（ショック・気道狭窄）に効果がなく、アドレナリン投与を遅らせる原因になります。',
+          wrong:'A・B・Dが正解。アドレナリン筋注が最優先。抗ヒスタミン薬ではショックや気道狭窄は救命できません。'
+        }
+      },
+      {
+        type:'exam',
+        title:'アドレナリン投与後の経過・追加評価',
+        content:'アドレナリン0.3mg筋注後、血圧102/64mmHgに改善。SpO₂98%。蕁麻疹は残存。\n\n<span class="positive">喉頭浮腫の所見（嗄声・犬吠様咳嗽）あり</span>\n\n★アドレナリンの調製・投与法',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ アドレナリン（ボスミン®）筋注</div><div class="drug-item">アドレナリン 0.3〜0.5mg（1mg/1mL製剤の0.3〜0.5mL）</div><div class="drug-item">→ 大腿前外側へ筋肉注射（衣服の上からでも可）</div><div class="drug-warn">⚠ 静脈注射は致死的不整脈の危険あり → 筋注が原則</div><div class="drug-note">5〜15分で効果不十分なら同量を再投与（対側でも可）</div><div class="drug-note">βブロッカー内服中は効果減弱 → グルカゴン1〜5mg IV検討</div></div>`,
+        note:'喉頭浮腫による気道狭窄は急速に進行する。嗄声・吸気性喘鳴・犬吠様咳が出たら気管挿管の準備を同時進行で行う'
+      },
+      {
+        type:'single',
+        title:'Q2. アドレナリン2回投与後も血圧が低いまま。次の対応として最適なのは？',
+        choices:[
+          {l:'A',text:'アドレナリン持続静注（0.05〜0.3μg/kg/分）に移行'},
+          {l:'B',text:'副腎皮質ステロイド（ソル・メドロール125mg IV）のみ追加'},
+          {l:'C',text:'ドパミン静注を第一選択で開始'},
+          {l:'D',text:'経過観察。アドレナリンはこれ以上投与しない'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！難治性アナフィラキシーショックでアドレナリン筋注が2回以上必要な場合は、持続静注へ移行します。調製：アドレナリン1mgを生食100mLに希釈→0.05〜0.3μg/kg/分で開始し心拍数・血圧をみながら調整。ステロイドは遅発型予防に使いますが急性期の昇圧効果はありません。',
+          wrong:'正解はA。アドレナリン持続静注への移行が正解。ステロイドは遅発型アナフィラキシーの予防には使いますが、急性期のショック救命にはなりません。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. 症状改善後の管理・退院指導として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'二相性アナフィラキシー（1〜48時間後の再燃）を念頭に最低4〜6時間は経過観察'},
+          {l:'B',text:'症状改善したら即座に帰宅させてよい'},
+          {l:'C',text:'エピペン®（0.3mg）の処方・自己注射指導を検討'},
+          {l:'D',text:'アレルギー科への紹介・原因抗原検索を行う'},
+        ],
+        correct:['A','C','D'],
+        feedback:{
+          correct:'正解！A・C・Dが正解。二相性アナフィラキシーは初期改善後1〜48時間で症状が再燃する（6〜12時間以内が多い）。最低4〜6時間の経過観察が必要。エピペン®は次回発作への備えとして処方を強く検討。Bは危険。',
+          partial:'A・C・Dが正解。Bは危険です。改善後もすぐ帰宅すると二相性アナフィラキシーで自宅で重篤化するリスクがあります。',
+          wrong:'A・C・Dが正解。Bは誤り。改善後の早期帰宅は二相性アナフィラキシーのリスクがあります。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 2. COPD急性増悪
+  // ============================================================
+  {
+    id:'copd',
+    icon:'💨',
+    title:'COPD急性増悪',
+    subtitle:'呼吸困難 → COPD急性増悪・CO₂貯留',
+    epoc:['呼吸困難','COPD'],
+    difficulty:2,
+    outcome:'NPPV・気管支拡張薬・ステロイド → 入院管理',
+    patient:{name:'小林 勇',age:72,sex:'男性',transport:'救急車',time:'19:10'},
+    vitals:[
+      {val:'37.3°C',label:'体温',warn:false},
+      {val:'108',label:'脈拍/分',warn:true},
+      {val:'138/86',label:'血圧 mmHg',warn:false},
+      {val:'82%',label:'SpO₂',warn:true}
+    ],
+    cc:'喫煙歴40本×40年。在宅酸素療法中（安静時1L/分）。3日前から痰が増え黄色になった。今朝から呼吸困難が増悪。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. COPD急性増悪の初期対応として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'酸素投与：SpO₂ 88〜92%を目標に低流量酸素（CONTROLLEDな投与）'},
+          {l:'B',text:'SpO₂が低いので高流量酸素（10L/分マスク）で積極的に上げる'},
+          {l:'C',text:'SABA吸入（サルブタモール）＋SAMA（イプラトロピウム）ネブライザー'},
+          {l:'D',text:'動脈血液ガス（ABG）測定でCO₂貯留を確認'},
+        ],
+        correct:['A','C','D'],
+        feedback:{
+          correct:'正解！COPD患者に高流量酸素（B）は禁忌。低酸素換気ドライブを消失させCO₂ナルコーシスを誘発します。目標SpO₂は88〜92%（通常の94〜98%より低め）。ABGでPaCO₂・pHを確認し呼吸性アシドーシスの程度を評価することが重要です。',
+          partial:'A・C・Dが正解。B（高流量酸素）はCO₂ナルコーシスを招く危険があります。COPD患者への酸素投与は目標SpO₂ 88〜92%を守ってください。',
+          wrong:'A・C・Dが正解。B（高流量酸素）はCOPD増悪の治療禁忌です。'
+        }
+      },
+      {
+        type:'exam',
+        title:'動脈血液ガス・追加評価',
+        content:'ABG（室内気）：pH 7.31↓, PaO₂ 52mmHg↓, <span class="positive">PaCO₂ 72mmHg↑（CO₂貯留）</span>, HCO₃⁻ 35mEq/L↑（代償性）\n\nX線：肺の過膨張、横隔膜平低化。浸潤影なし。\n意識：やや傾眠傾向、asterixis（羽ばたき振戦）あり',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ COPD急性増悪 ABCアプローチ</div><div class="drug-item">A（抗菌薬）: アモキシシリン経口 or レボフロキサシン（感染増悪時）</div><div class="drug-item">B（気管支拡張薬）: サルブタモール+イプラトロピウム 吸入 / 4〜6時間毎</div><div class="drug-item">C（副腎皮質ステロイド）: プレドニゾロン 30〜40mg/日 経口 5〜7日間</div><div class="drug-note">静注も同効果: メチルプレドニゾロン 40〜80mg/日 IV</div><div class="drug-warn">⚠ テオフィリン（キサンチン系）は有効性乏しく副作用多い → 原則使用しない</div></div>`,
+        note:'asterixis（羽ばたき振戦）はCO₂貯留（高CO₂血症）の重要な身体所見。pH<7.35+PaCO₂>45でII型呼吸不全確定'
+      },
+      {
+        type:'single',
+        title:'Q2. ABGでpH 7.31・PaCO₂ 72mmHg。次に行うべき最も重要な治療は？',
+        choices:[
+          {l:'A',text:'NPPV（非侵襲的陽圧換気）を速やかに開始'},
+          {l:'B',text:'さらに低流量酸素を増やしてSpO₂を95%以上にする'},
+          {l:'C',text:'ステロイドと抗菌薬のみで1〜2時間様子を見る'},
+          {l:'D',text:'すぐに気管挿管・人工呼吸管理'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！呼吸性アシドーシス（pH<7.35、PaCO₂上昇）を伴うCOPD増悪にはNPPVが第一選択。NPPVは気管挿管を避けながらCO₂排出を補助し死亡率・挿管率を下げます（GOLD・日本呼吸器学会ガイドライン共通推奨）。挿管（D）はNPPV失敗・禁忌例のみ。',
+          wrong:'正解はA（NPPV）。pH<7.35+CO₂貯留があれば速やかにNPPV開始。酸素増量（B）はCO₂ナルコーシスを悪化させます。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. COPD急性増悪の入院適応として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'初期治療後も呼吸困難が改善しない'},
+          {l:'B',text:'呼吸性アシドーシス（pH<7.35）あり'},
+          {l:'C',text:'SpO₂が低酸素酸素療法でも88%未満'},
+          {l:'D',text:'軽度の喘鳴のみで意識清明・SpO₂95%'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！A・B・Cは全て入院適応のサインです。COPDガイドライン（GOLD/日本呼吸器学会第6版）での入院基準：①安静時の重篤な呼吸困難②意識変容③酸素化不良④呼吸性アシドーシス⑤新規不整脈⑥診断不確実。Dは外来管理が可能です。',
+          partial:'A・B・Cが正解。Dは外来管理が可能な軽症例です。',
+          wrong:'A・B・Cが正解。Dは外来治療適応の軽症例です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 3. 高エネルギー外傷（Primary Survey）
+  // ============================================================
+  {
+    id:'trauma',
+    icon:'🚗',
+    title:'高エネルギー外傷（初期対応）',
+    subtitle:'外傷 → JATEC Primary Survey',
+    epoc:['外傷','骨折'],
+    difficulty:3,
+    outcome:'Primary Survey完了・緊急手術 → 外傷ICU',
+    patient:{name:'村上 剛',age:24,sex:'男性',transport:'ドクターカー',time:'22:04'},
+    vitals:[
+      {val:'36.2°C',label:'体温',warn:false},
+      {val:'128',label:'脈拍/分',warn:true},
+      {val:'88/56',label:'血圧 mmHg',warn:true},
+      {val:'94%',label:'SpO₂',warn:true}
+    ],
+    cc:'バイク対トラック衝突事故。救急隊員より「腹部打撲・左大腿骨変形あり。搬送中に血圧低下」と連絡あり。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 来院直後のPrimary Survey（ABCDE）で最初に確認・対処するのは？（複数選択）',
+        choices:[
+          {l:'A',text:'A：気道（Airway）確保・頸椎保護'},
+          {l:'B',text:'B：呼吸（Breathing）・換気の評価と管理'},
+          {l:'C',text:'C：循環（Circulation）・出血コントロール'},
+          {l:'D',text:'まず全身CTを撮影して受傷部位を確認する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！JATECのPrimary SurveyはA→B→C→D→Eの順で生命を脅かす問題を検索・同時対処します。A（気道確保・頸椎保護）、B（緊張性気胸・開放性気胸・フレイルチェスト）、C（出血性ショックのコントロール）が最優先。CTはPrimary Surveyを完了してから（Dは後回し）。',
+          partial:'A・B・Cが正解。CTを最初に撮影（D）するのは不可：不安定な患者をCTに連れて行くと「CT室で死亡」するリスクがあります。',
+          wrong:'A・B・Cが正解。不安定患者にいきなりCTは禁忌です。'
+        }
+      },
+      {
+        type:'exam',
+        title:'Primary Survey所見',
+        content:'A：気道開通。頸椎固定済み。\nB：左胸部打撲。<span class="positive">左肺野の呼吸音消失・頸静脈怒張・気管偏位（右）</span>\n→ 左緊張性気胸を強く疑う\nC：血圧88/56・脈拍128・腹部膨隆あり（腹腔内出血疑い）\n左大腿変形（大腿骨骨折→最大2L出血のリスク）\nD：GCS 12（E3V4M5）\nE：体幹部に複数の擦過傷',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ 外傷初期輸液（JATEC準拠）</div><div class="drug-item">細胞外液（乳酸リンゲルまたは生理食塩水）1〜2L で蘇生開始</div><div class="drug-item">反応なし → 輸血（O型RBC/FFP/血小板 = 1:1:1 比）</div><div class="drug-warn">⚠ 大量の晶質液輸液は希釈性凝固障害・低体温を悪化させる</div><div class="drug-item">トラネキサム酸 1g IV（受傷後3時間以内）→ 止血補助</div><div class="drug-note">目標：収縮期血圧80〜90mmHg（permissive hypotension）</div></div>`,
+        note:'緊張性気胸は即座に緊急胸腔穿刺減圧（鎖骨中線・第2肋間）→胸腔ドレーン挿入。診断確定を待たずに臨床診断で処置。'
+      },
+      {
+        type:'single',
+        title:'Q2. 緊張性気胸を強く疑う所見あり。直ちに行うべきことは？',
+        choices:[
+          {l:'A',text:'胸部X線で確認してから胸腔ドレーンを挿入'},
+          {l:'B',text:'緊急胸腔穿刺（鎖骨中線・第2肋間）で即時減圧'},
+          {l:'C',text:'酸素を増量して経過観察'},
+          {l:'D',text:'胸部CTで確認してから処置'},
+        ],
+        correct:'B',
+        feedback:{
+          correct:'正解！緊張性気胸は臨床診断で即時処置。「呼吸音消失＋頸静脈怒張＋気管偏位＋血圧低下」があれば検査を待たずに緊急胸腔穿刺（鎖骨中線・第2肋間 または第5肋間中腋窩線）で脱気します。X線やCTを待っている時間はありません。',
+          wrong:'正解はB。緊張性気胸は「診断を待たず処置」が原則。検査待ちで致死的心停止に至ります。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. 出血性ショックの外傷患者に対する輸液・輸血戦略として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'大量晶質液輸液よりも早期輸血（RBC:FFP:血小板=1:1:1）が推奨'},
+          {l:'B',text:'トラネキサム酸（サイコカイン®）1g IVを受傷後3時間以内に投与'},
+          {l:'C',text:'血圧を正常化するまで積極的に晶質液を投与する'},
+          {l:'D',text:'収縮期血圧80〜90mmHgを許容するpermissive hypotensionも有効'},
+        ],
+        correct:['A','B','D'],
+        feedback:{
+          correct:'正解！現代の外傷輸液はDamage Control Resuscitation：①大量晶質液を避ける②早期輸血（1:1:1）③トラネキサム酸（受傷3時間以内に1g IV、その後1g IV）④permissive hypotension（止血前は過度に血圧を上げない）の4本柱。Cの大量晶質液は希釈性凝固障害・腹部コンパートメント症候群を招く。',
+          partial:'A・B・Dが正解。C（大量晶質液）は現代外傷管理では推奨されていません。',
+          wrong:'A・B・Dが正解。C（大量晶質液）は外傷の凝固障害を悪化させます。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 4. 糖尿病性ケトアシドーシス（DKA）
+  // ============================================================
+  {
+    id:'dka',
+    icon:'🩸',
+    title:'糖尿病性ケトアシドーシス（DKA）',
+    subtitle:'意識障害・嘔吐 → DKA',
+    epoc:['意識障害','嘔気・嘔吐','糖尿病'],
+    difficulty:2,
+    outcome:'補液・インスリン・電解質補正 → 内科入院',
+    patient:{name:'橋本 大輝',age:22,sex:'男性',transport:'救急車',time:'11:45'},
+    vitals:[
+      {val:'37.8°C',label:'体温',warn:false},
+      {val:'118',label:'脈拍/分',warn:true},
+      {val:'106/72',label:'血圧 mmHg',warn:false},
+      {val:'98%',label:'SpO₂',warn:false}
+    ],
+    cc:'1型糖尿病の既往あり。2日前からインスリンを打ち忘れていた。今朝から嘔吐と腹痛があり、意識がぼーっとしている。呼吸が深くて速い。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. DKAを疑う所見と初期検査として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'血糖測定（Bedside）＋動脈血液ガス'},
+          {l:'B',text:'電解質（特にカリウム）・腎機能・血中ケトン体'},
+          {l:'C',text:'Kussmaul呼吸（深く速い呼吸）はDKAの典型所見'},
+          {l:'D',text:'高血糖があればすぐインスリンを静注する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！DKAの三徴：①高血糖（>250mg/dL）②ケトアシドーシス（pH<7.3・HCO₃⁻<18）③ケトン体陽性。Kussmaul呼吸は代謝性アシドーシスへの代償的過換気。Dは危険：カリウムを確認せずにインスリン投与すると低K血症→致死性不整脈のリスクがあります。',
+          partial:'A・B・Cが正解。D（即時インスリン）は危険。K<3.3mEq/Lであれば先にカリウム補充が必要です。',
+          wrong:'A・B・Cが正解。DKAでは「先にK確認、K<3.3ならインスリンを待ってK補充」が原則。'
+        }
+      },
+      {
+        type:'exam',
+        title:'血液検査・ABG結果',
+        content:'血糖: <span class="positive">524 mg/dL↑↑</span>\nK: 3.8 mEq/L（正常範囲、ただし治療開始で低下する）\nNa: 132 mEq/L↓（補正Na: 138）\nCr: 1.4 mg/dL↑\n\nABG: pH 7.18↓, PaCO₂ 22mmHg↓（代償）, HCO₃⁻ 8 mEq/L↓↓\nAnion Gap: <span class="positive">22（AG開大 → ケトアシドーシス確定）</span>\n尿ケトン: (3+)',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ DKA初期治療オーダー（体重60kgの場合）</div><div class="drug-item">① 輸液：生理食塩水 1L/h → 最初の1〜2時間（循環維持）</div><div class="drug-item">　その後 0.5L/h に調整（総量4〜6L/24h目安）</div><div class="drug-item">② インスリン：ヒューマリンR 0.1U/kg/h 持続静注</div><div class="drug-item">　→ 生食49.5mL + ヒューマリンR 50U（=1U/mL）</div><div class="drug-item">　→ 体重60kgなら 6mL/h でシリンジポンプ投与</div><div class="drug-warn">⚠ 血糖250mg/dLになったら5%ブドウ糖液に切替（低血糖予防）</div><div class="drug-item">③ カリウム補充：K<3.3なら先にKCL 20〜40mEq/h、K3.3〜5.0ならKCL 10〜20mEq/hを維持</div><div class="drug-warn">⚠ 重炭酸Na投与は原則不要（pH<6.9の重篤例のみ検討）</div></div>`,
+        note:'DKAの治療ゴールはケトアシドーシスの解消（血糖を下げることではない）。治療効果の指標：Anion Gap閉鎖（<12）・pH>7.3・HCO₃⁻>18'
+      },
+      {
+        type:'single',
+        title:'Q2. インスリン開始2時間後：血糖480mg/dL、K 3.1 mEq/L（低下）。対応は？',
+        choices:[
+          {l:'A',text:'インスリンを増量して血糖を早く下げる'},
+          {l:'B',text:'インスリンを一時停止してカリウムを補充（K>3.5まで）'},
+          {l:'C',text:'KCL 20mEq/h 追加しながらインスリンを継続'},
+          {l:'D',text:'そのままインスリン継続で問題ない'},
+        ],
+        correct:'C',
+        feedback:{
+          correct:'正解！DKAではインスリンとカリウムの同時管理が最重要。K 3.1〜3.5の場合はインスリンを継続しながらKCL 20〜40mEq/hで補充。K<3.3になったらインスリンを一時停止してK補充（致死性不整脈予防）。血糖より先にK管理を優先する意識が大切。',
+          wrong:'正解はC。K 3.1〜3.5はインスリン継続＋積極的K補充。K<3.3になったら（B）インスリン停止。インスリンを増量（A）すると更にKが低下し危険。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. DKAの原因検索として行うべきことは？（複数選択）',
+        choices:[
+          {l:'A',text:'感染症（血液・尿培養、胸部X線）の検索'},
+          {l:'B',text:'心電図（急性冠症候群がDKA誘発因子になりうる）'},
+          {l:'C',text:'DKAの原因を探す必要はない（インスリン中断が明らか）'},
+          {l:'D',text:'若年1型DKAで初発の場合は膵炎・新規1型DM診断も確認'},
+        ],
+        correct:['A','B','D'],
+        feedback:{
+          correct:'正解！DKAの誘因：①インスリン中断・不足②感染症（最多）③急性冠症候群④膵炎⑤SGLT2阻害薬（正常血糖DKA）など。インスリン中断が明らかでも感染症の合併を必ず検索。若年1型DM新規発症の可能性も常に念頭に。',
+          partial:'A・B・Dが正解。Cは誤り。インスリン中断が明らかでも感染症の合併は必ず検索します。',
+          wrong:'A・B・Dが正解。Cは誤り。DKAの原因検索は必須です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 5. 腎盂腎炎（敗血症合併）
+  // ============================================================
+  {
+    id:'pyelonephritis',
+    icon:'🫘',
+    title:'急性腎盂腎炎（敗血症合併）',
+    subtitle:'発熱・腰痛 → 急性腎盂腎炎',
+    epoc:['発熱','腰・背部痛','腎盂腎炎'],
+    difficulty:1,
+    outcome:'抗菌薬・輸液 → 入院管理',
+    patient:{name:'加藤 明美',age:35,sex:'女性',transport:'救急車',time:'08:30'},
+    vitals:[
+      {val:'39.4°C',label:'体温',warn:true},
+      {val:'106',label:'脈拍/分',warn:true},
+      {val:'96/58',label:'血圧 mmHg',warn:true},
+      {val:'97%',label:'SpO₂',warn:false}
+    ],
+    cc:'2日前から頻尿・排尿時痛があった。昨夜から急に高熱と右腰部の強い痛みが出現。今朝から悪寒戦慄と血圧低下が加わった。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 腎盂腎炎疑いの初期評価として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'尿検査（沈渣・培養）・血液培養2セット採取'},
+          {l:'B',text:'採血（CBC・CRP・プロカルシトニン・乳酸値）'},
+          {l:'C',text:'腹部エコーまたはCT（尿路閉塞・膿瘍の確認）'},
+          {l:'D',text:'尿培養の結果が出るまで抗菌薬を投与しない'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！腎盂腎炎で最重要なのは尿路閉塞の除外（水腎症があれば緊急ドレナージ適応）と敗血症の評価。乳酸値>2mmol/Lは敗血症を示唆。Dは誤り：培養は必ず採取するが結果を待たずに抗菌薬投与を開始します。',
+          partial:'A・B・Cが正解。Dは誤り。培養は取るが結果を待たずに投与開始が原則。',
+          wrong:'A・B・Cが正解。Dは誤り。抗菌薬の遅延は死亡率を上げます。'
+        }
+      },
+      {
+        type:'exam',
+        title:'検査結果・画像',
+        content:'尿検査：<span class="positive">白血球多数・細菌（+）・亜硝酸塩（+）</span>\nWBC: 18,200↑, CRP: 14.8↑, 乳酸値: 2.6mmol/L↑\n\nqSOFAスコア: 呼吸数22(+1)・意識変容なし(0)・BP96/58(+1) = <span class="positive">2点（敗血症を強く示唆）</span>\n\n腹部エコー：右腎軽度腫大。水腎症なし。',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ 腎盂腎炎・敗血症の抗菌薬選択</div><div class="drug-item">外来可能な軽症：ST合剤 or レボフロキサシン 500mg 1日1回 7〜14日</div><div class="drug-item">入院・中等症：セフトリアキソン（CTRX）1〜2g 静注 1日1〜2回</div><div class="drug-item">敗血症性ショック・ESBL産生菌リスク：タゾバクタム/ピペラシリン（TAZ/PIPC）4.5g 静注 6時間毎</div><div class="drug-warn">⚠ ニューキノロン系はE.coliの耐性率が高く経験的治療では要注意</div><div class="drug-note">血液・尿培養の感受性結果が出たらde-escalation</div></div>`,
+        note:'尿路閉塞合併（水腎症）があれば：緊急泌尿器科コンサルト→経皮的腎瘻またはDJカテーテルが必要。ドレナージなく抗菌薬だけでは治癒しない。'
+      },
+      {
+        type:'single',
+        title:'Q2. 今回の患者（qSOFA 2点・乳酸値2.6）への抗菌薬と管理方針は？',
+        choices:[
+          {l:'A',text:'セフトリアキソン 1〜2g IV＋輸液蘇生（30mL/kg）で入院管理'},
+          {l:'B',text:'レボフロキサシン内服を処方して外来フォロー'},
+          {l:'C',text:'尿培養の結果が出るまで抗菌薬の種類を決められない'},
+          {l:'D',text:'内科・泌尿器科どちらに紹介するか決めてから抗菌薬を始める'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！qSOFA≥2点＋乳酸値>2mmol/Lは敗血症と診断し入院管理。抗菌薬は「1時間バンドル」に基づき診断後1時間以内に開始。セフトリアキソンはグラム陰性菌カバーの第一選択（重症例はTAZ/PIPCも考慮）。輸液蘇生30mL/kgも同時に開始。',
+          wrong:'正解はA。qSOFA≥2+乳酸上昇は敗血症→入院・広域抗菌薬・輸液蘇生が必要。外来管理（B）では対応不足です。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. 腎盂腎炎の入院治療中、翌日に血液培養からE.coliが検出された。対応は？（複数選択）',
+        choices:[
+          {l:'A',text:'感受性結果を確認し、最も狭域の有効抗菌薬へde-escalation'},
+          {l:'B',text:'バンコマイシン（抗MRSA薬）を追加'},
+          {l:'C',text:'尿培養の感受性も確認し治療期間（14日間が目安）を設定'},
+          {l:'D',text:'感受性に関係なく最初の広域抗菌薬を継続する'},
+        ],
+        correct:['A','C'],
+        feedback:{
+          correct:'正解！培養結果が出たらde-escalationが原則。E.coliが感受性ありなら第三世代セフェムやST合剤に変更（抗菌薬スチュワードシップ）。バンコマイシン（B）はMRSAカバー薬でE.coliには無効。広域のまま継続（D）は耐性菌を誘発。',
+          partial:'AとCが正解。Bは不要（E.coliにバンコマイシンは無効）。Dは抗菌薬ステワードシップに反します。',
+          wrong:'AとCが正解。培養が出たらde-escalationが基本原則です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 6. てんかん重積発作
+  // ============================================================
+  {
+    id:'seizure',
+    icon:'⚡',
+    title:'けいれん重積発作',
+    subtitle:'けいれん発作 → てんかん重積状態',
+    epoc:['けいれん発作'],
+    difficulty:2,
+    outcome:'抗てんかん薬投与・発作停止 → 神経内科入院',
+    patient:{name:'西村 正樹',age:44,sex:'男性',transport:'救急車',time:'16:48'},
+    vitals:[
+      {val:'37.6°C',label:'体温',warn:false},
+      {val:'104',label:'脈拍/分',warn:true},
+      {val:'142/88',label:'血圧 mmHg',warn:false},
+      {val:'89%',label:'SpO₂',warn:true}
+    ],
+    cc:'てんかんの既往あり。自宅でけいれん発作が起き、救急隊員到着時もまだけいれんが続いていた（開始から15分以上経過）。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. けいれん重積（5分以上持続するけいれん）の初期対応は？（複数選択）',
+        choices:[
+          {l:'A',text:'気道確保（側臥位）・酸素投与・SpO₂モニタリング'},
+          {l:'B',text:'末梢ルート確保・血糖測定（低血糖の除外）'},
+          {l:'C',text:'ベンゾジアゼピン系薬剤（ジアゼパムまたはミダゾラム）を投与'},
+          {l:'D',text:'けいれんが止まるまで薬を使わずに様子を見る'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！けいれん重積は5分以上持続するけいれんを「重積状態」として治療開始。ABCの安定化（気道確保・酸素・ルート確保）と同時にベンゾジアゼピン系が第一選択。低血糖はけいれんの重要な原因であり除外必須。Dのwait-and-seeは誤り：30分以上の重積は後遺症のリスクが急増。',
+          partial:'A・B・Cが正解。Dは誤り。5分以上のけいれんは治療開始のタイミング。',
+          wrong:'A・B・Cが正解。Dは誤り。けいれん重積は時間との勝負です。'
+        }
+      },
+      {
+        type:'exam',
+        title:'処置と検査',
+        content:'血糖: 108 mg/dL（正常）\nSpO₂: 89%→酸素投与後95%に改善\nジアゼパム 10mg IV 投与後もけいれん持続\n\n<span class="positive">第2段階治療が必要（ベンゾジアゼピン抵抗性重積）</span>',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ けいれん重積の段階的治療（日本神経学会てんかんガイドライン）</div><div class="drug-item">第1段階（0〜5分）：ベンゾジアゼピン系</div><div class="drug-item">　ジアゼパム（セルシン®）5〜10mg IV または 0.3mg/kg 直腸内</div><div class="drug-item">　ミダゾラム 10mg IM（静脈路がない場合）</div><div class="drug-item">　→ 5分で効果なければ再投与 1回可</div><div class="drug-item">第2段階（5〜30分）：フェニトインまたはホスフェニトイン</div><div class="drug-item">　フォスフェニトイン（アレビアチン®）PE 20mg/kg IV 150PE/分以内</div><div class="drug-item">　レベチラセタム（イーケプラ®）60mg/kg IV（最大4500mg）</div><div class="drug-warn">⚠ フェニトインは心毒性あり→心電図モニター必須・速度厳守</div><div class="drug-item">第3段階（>30分）：全身麻酔（プロポフォール・ミダゾラム持続静注）→ICU</div></div>`,
+        note:'てんかん重積のピットフォール：①低血糖②低Na血症③脳炎④頭蓋内病変を必ず除外。頭部CTとMRIも計画する'
+      },
+      {
+        type:'single',
+        title:'Q2. ジアゼパム 10mg IV 投与（2回）後もけいれん持続。次の対応は？',
+        choices:[
+          {l:'A',text:'ジアゼパムをさらに追加（3回目）'},
+          {l:'B',text:'フォスフェニトインまたはレベチラセタムに移行（第2段階治療）'},
+          {l:'C',text:'気管挿管して全身麻酔に移行'},
+          {l:'D',text:'神経内科医が来るまで待機'},
+        ],
+        correct:'B',
+        feedback:{
+          correct:'正解！ベンゾジアゼピン2回で発作が止まらない場合（benzodiazepine-resistant SE）は第2段階薬に移行します。フォスフェニトイン（20mg PE/kg IV）またはレベチラセタム（60mg/kg IV）が推奨。第3段階の全身麻酔（C）は第2段階が無効な場合のみ。',
+          wrong:'正解はB。ベンゾジアゼピン2回無効→第2段階（フォスフェニトインまたはレベチラセタム）へ。Dのwait-and-seeは誤り。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. けいれん後の評価として行うべきことは？（複数選択）',
+        choices:[
+          {l:'A',text:'頭部CT（脳出血・腫瘍・脳炎の除外）'},
+          {l:'B',text:'電解質（低Na・低Ca・低Mg）・アンモニア値'},
+          {l:'C',text:'EEG（脳波）の実施を検討'},
+          {l:'D',text:'初回発作であればてんかんと診断して抗てんかん薬を開始'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！A・B・Cが正解。Dは誤り：初回発作でいきなりてんかんと診断して抗てんかん薬を開始するのは不適切。症候性発作（腫瘍・脳血管障害・代謝異常・感染症など）の除外が先。診断は脳波・MRI・臨床経過を総合して行います（神経内科コンサルト）。',
+          partial:'A・B・Cが正解。Dは誤り。初回発作でいきなりてんかん診断・治療開始は危険です。',
+          wrong:'A・B・Cが正解。Dは誤り。初回発作の原因精査が先決です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 7. 大動脈解離
+  // ============================================================
+  {
+    id:'aortic_dissection',
+    icon:'🩺',
+    title:'急性大動脈解離（Stanford A型）',
+    subtitle:'胸背部痛 → 急性大動脈解離',
+    epoc:['胸痛','大動脈瘤'],
+    difficulty:3,
+    outcome:'緊急外科手術（人工血管置換術）→ 術後ICU',
+    patient:{name:'福田 浩二',age:58,sex:'男性',transport:'救急車',time:'05:33'},
+    vitals:[
+      {val:'36.9°C',label:'体温',warn:false},
+      {val:'96',label:'脈拍/分',warn:false},
+      {val:'右168/左112',label:'血圧 mmHg',warn:true},
+      {val:'97%',label:'SpO₂',warn:false}
+    ],
+    cc:'突然「背中を引き裂かれるような」激しい痛みが起きた。痛みは胸部から背中・腰に移動した。高血圧の既往あり。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 大動脈解離を疑う根拠と初期評価は？（複数選択）',
+        choices:[
+          {l:'A',text:'「引き裂かれるような」突発性・移動性胸背部痛はA解離の典型'},
+          {l:'B',text:'左右の血圧差（>20mmHg）を確認（上肢・下肢ともに計測）'},
+          {l:'C',text:'造影CTが診断のゴールドスタンダード（循環動態が安定なら）'},
+          {l:'D',text:'まずSTEMIを除外するために緊急冠動脈造影（CAG）を施行'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！大動脈解離の3徴：①突発性引き裂かれるような痛み②移動する痛み③両上肢の血圧差(>20mmHg)。Dは危険：大動脈解離を疑った場合に先にCAGを行うと解離が冠動脈に及んでいた場合に致命的。まず造影CTで確認が原則。',
+          partial:'A・B・Cが正解。D（CAG優先）は危険。大動脈解離が除外されていない段階でのCAGは禁忌に近い。',
+          wrong:'A・B・Cが正解。D（CAG優先）は解離の場合に致命的となりえます。'
+        }
+      },
+      {
+        type:'exam',
+        title:'造影CT所見',
+        content:'造影CT（胸腹部）：<span class="positive">上行大動脈にintimal flapを確認 → Stanford A型大動脈解離</span>\n\n心のう液貯留（+）→ 心タンポナーデリスク\n大動脈弁逆流：中等度\n冠動脈入口部：解離なし（造影で確認）',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ 大動脈解離の初期薬物管理（術前）</div><div class="drug-item">① 降圧：収縮期血圧100〜120mmHgを目標</div><div class="drug-item">　ニカルジピン（ペルジピン®）0.5〜6μg/kg/分 持続静注</div><div class="drug-item">　またはラベタロール（トランデート®）20mg IV→5〜20mg/h 持続</div><div class="drug-item">② 鎮痛：モルヒネ 2〜4mg IV（疼痛→交感神経亢進→血圧上昇を防ぐ）</div><div class="drug-warn">⚠ Stanford A型は内科治療では致死率極めて高い → 緊急外科手術適応</div><div class="drug-warn">⚠ 抗凝固薬・血栓溶解薬は禁忌</div></div>`,
+        note:'Stanford分類：A型（上行大動脈に及ぶ）→緊急手術適応。B型（下行大動脈のみ）→原則内科治療。心タンポナーデを合併したA型の院内死亡率は時間とともに急増（1時間で約2%/h）'
+      },
+      {
+        type:'single',
+        title:'Q2. Stanford A型解離確定後の最も重要な対応は？',
+        choices:[
+          {l:'A',text:'心臓血管外科に緊急コンサルト・緊急手術の準備'},
+          {l:'B',text:'降圧薬のみで血圧を下げて経過観察'},
+          {l:'C',text:'血栓溶解療法（tPA）を施行'},
+          {l:'D',text:'カテーテル治療（TEVAR）を検討'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！Stanford A型は内科治療では死亡率が極めて高く（24時間以内に約25%）、緊急外科手術（上行大動脈・弓部置換術）が唯一の根治治療です。降圧・鎮痛は手術準備中の橋渡しに過ぎません。血栓溶解（C）は禁忌。TEVARはB型に使用。',
+          wrong:'正解はA。A型解離は緊急手術適応。血栓溶解（C）は出血拡大・死亡につながる禁忌。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. 大動脈解離B型（Stanford B型）の管理として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'原則として内科治療（降圧・鎮痛）が第一選択'},
+          {l:'B',text:'収縮期血圧100〜120mmHgを目標に厳格な降圧管理'},
+          {l:'C',text:'臓器灌流障害（腸管・腎・脊髄）があれば血管内治療（TEVAR）を検討'},
+          {l:'D',text:'B型でも全例を緊急外科手術に移行する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！B型解離の基本は内科管理（降圧・鎮痛・安静）。ただし臓器虚血・解離拡大・切迫破裂には血管内治療（TEVAR）または外科手術を考慮。Dは誤り：B型は原則内科治療。',
+          partial:'A・B・Cが正解。Dは誤り。B型解離は原則として内科的管理が第一選択です。',
+          wrong:'A・B・Cが正解。Dは誤り。B型全例に手術は不要です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 8. 消化管出血（上部）
+  // ============================================================
+  {
+    id:'gi_bleed',
+    icon:'🩸',
+    title:'上部消化管出血',
+    subtitle:'吐血・下血 → 上部消化管出血',
+    epoc:['吐血・喀血','下血・血便'],
+    difficulty:2,
+    outcome:'緊急内視鏡止血術 → 消化器内科入院',
+    patient:{name:'石田 健一',age:65,sex:'男性',transport:'救急車',time:'03:15'},
+    vitals:[
+      {val:'37.0°C',label:'体温',warn:false},
+      {val:'116',label:'脈拍/分',warn:true},
+      {val:'82/50',label:'血圧 mmHg',warn:true},
+      {val:'96%',label:'SpO₂',warn:false}
+    ],
+    cc:'就寝中に突然大量の吐血があった。暗赤色の血液を約500mL嘔吐。NSAIDs（ロキソニン）を長期内服中。アルコールも毎日飲む。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 上部消化管出血の初期蘇生として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'大口径末梢ルート（18G以上）2本確保・細胞外液急速輸液'},
+          {l:'B',text:'血液型・クロスマッチ・CBC・凝固系を緊急採血'},
+          {l:'C',text:'輸血のトリガー：Hb<7g/dLで赤血球輸血開始'},
+          {l:'D',text:'まず内視鏡を施行してから輸液を開始する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！出血性ショックには大口径2ルート確保が必須（片方は血液製剤用）。輸血のトリガーはHb<7g/dL（活動性出血では<8g/dLも許容）。Dは誤り：内視鏡より先に循環動態の安定化が必須。ショック状態での内視鏡は窒息・誤嚥のリスクがあります。',
+          partial:'A・B・Cが正解。Dは誤り。内視鏡より循環安定化が先です。',
+          wrong:'A・B・Cが正解。Dは誤り。ショック状態での内視鏡は危険です。'
+        }
+      },
+      {
+        type:'exam',
+        title:'検査結果',
+        content:'Hb: <span class="positive">7.2g/dL↓</span>　Plt: 18万　PT-INR: 1.2（正常）\nBUN: <span class="positive">48mg/dL↑</span>（消化管出血での上昇）Cr: 1.1\n\nGlasgowBlatchford Score (GBS): <span class="positive">12点（高リスク：緊急内視鏡適応）</span>',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ 上部消化管出血の薬物治療</div><div class="drug-item">プロトンポンプ阻害薬（PPI）: オメプラゾール 80mg IV ボーラス</div><div class="drug-item">　→ 8mg/h で持続静注（内視鏡前から開始）</div><div class="drug-item">静脈瘤出血が疑われる場合：オクトレオチド 50μg IV→25〜50μg/h 持続</div><div class="drug-item">　またはテルリプレシン（グリプレシン®）2mg IV 4〜6時間毎</div><div class="drug-warn">⚠ NSAIDs・抗凝固薬は中止</div><div class="drug-note">輸血：O型RBC→クロスマッチが完了次第適合血へ</div></div>`,
+        note:'Blatchford Score≥6は入院・早期内視鏡適応。BUN/Cr比>20は上部消化管出血の指標。内視鏡は循環安定化後（理想は24時間以内）に施行。'
+      },
+      {
+        type:'single',
+        title:'Q2. 輸液・PPI投与後、血圧が102/64mmHgに安定した。次のステップは？',
+        choices:[
+          {l:'A',text:'消化器内科に連絡し緊急内視鏡（上部消化管内視鏡）の手配'},
+          {l:'B',text:'安定したので朝まで経過観察'},
+          {l:'C',text:'腹部CTで出血源を確認してから内視鏡'},
+          {l:'D',text:'外科に緊急手術を依頼する'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！上部消化管出血（高リスク）では循環安定化後24時間以内の緊急内視鏡が推奨されています。Hb低下・活動性出血・ショック蘇生後は特に早期内視鏡が転帰を改善します。CTは大量出血や出血源が不明な場合の補助診断として有用ですが、内視鏡が優先されます。',
+          wrong:'正解はA。上部消化管出血は早期内視鏡が原則。「安定したから朝まで」（B）はブラックスコア高リスク患者には不適切。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. 上部消化管出血で緊急輸血を要する基準は？（複数選択）',
+        choices:[
+          {l:'A',text:'バイタルサインが輸液に反応しない（不応性ショック）'},
+          {l:'B',text:'Hb<7g/dL（または活動性出血で<8g/dL）'},
+          {l:'C',text:'Hbが14g/dLでも消化管出血があれば全例輸血'},
+          {l:'D',text:'血小板<50,000/μL の場合は血小板輸血を考慮'},
+        ],
+        correct:['A','B','D'],
+        feedback:{
+          correct:'正解！A・B・Dが正解。Cは誤り：Hb正常なら輸血は不要（過剰輸血は再出血・感染リスクを高める）。制限的輸血戦略（Hb<7g/dLで輸血）が消化管出血の転帰を改善することが示されています。活動性出血・虚血性心疾患では<8g/dLをトリガーに。',
+          partial:'A・B・Dが正解。Cは誤り。制限的輸血戦略（Hb<7で輸血）が推奨されています。',
+          wrong:'A・B・Dが正解。Cは誤り。過剰輸血は有害です。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 9. せん妄（術後・ICU）
+  // ============================================================
+  {
+    id:'delirium',
+    icon:'🧩',
+    title:'術後せん妄',
+    subtitle:'興奮・意識障害 → せん妄の評価と管理',
+    epoc:['興奮・せん妄','意識障害'],
+    difficulty:1,
+    outcome:'原因検索・非薬物的介入・薬物治療 → 入院継続',
+    patient:{name:'中島 幸子',age:82,sex:'女性',transport:'病棟から',time:'23:40'},
+    vitals:[
+      {val:'37.9°C',label:'体温',warn:true},
+      {val:'100',label:'脈拍/分',warn:false},
+      {val:'148/90',label:'血圧 mmHg',warn:false},
+      {val:'96%',label:'SpO₂',warn:false}
+    ],
+    cc:'大腿骨頸部骨折術後2日目の82歳女性。夜中から突然「家に帰る」と叫び始め、点滴を自己抜去しようとしている。昼間は普通に会話できていた。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 急性の意識変容・興奮の鑑別で最初に除外すべきものは？（複数選択）',
+        choices:[
+          {l:'A',text:'低血糖（血糖測定は必須）'},
+          {l:'B',text:'低酸素血症・CO₂貯留（SpO₂・ABG確認）'},
+          {l:'C',text:'薬剤性（オピオイド・ベンゾジアゼピン・抗コリン薬）'},
+          {l:'D',text:'「認知症だから」と判断してすぐにハロペリドールを投与する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！せん妄の原因検索（「Dr PINCH ME」）が最重要：Drugs（薬剤）・Respiratory（低酸素）・Infection（感染）・Pain（疼痛）・Constipation/Catheter（便秘・カテーテル）・Hunger/Hydration（脱水）・Metabolic（代謝異常）・Environment（環境）。Dは誤り：原因を探さずに鎮静薬を投与するのは危険。',
+          partial:'A・B・Cが正解。D（即ハロペリドール）は誤り。原因の検索と除去が最優先です。',
+          wrong:'A・B・Cが正解。D（即鎮静）は誤り。まず原因検索が必要。'
+        }
+      },
+      {
+        type:'exam',
+        title:'CAM評価・原因検索',
+        content:'CAM（Confusion Assessment Method）評価：\n①急性発症・変動性(+) ②注意障害(+) ③思考の混乱(+) → <span class="positive">CAM陽性（せん妄確定）</span>\n\n血糖: 112（正常）/ SpO₂: 96%\n尿検査：<span class="positive">白血球多数・尿路感染疑い</span>\n疼痛スコア NRS: 6点（十分な疼痛管理なし）\n\n薬剤確認：術後よりモルヒネ・ジアゼパムが投与されていた',
+        note:'せん妄のハイリスク因子：①高齢②認知症既往③脱水④感染症⑤疼痛コントロール不良⑥睡眠障害⑦環境変化⑧侵襲的デバイス（カテーテル・ドレーン）',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ せん妄の薬物治療（非薬物的介入が第一原則）</div><div class="drug-item">非薬物的介入（最優先）：見当識の提供・環境整備・早期離床・家族の付き添い</div><div class="drug-item">薬物治療（興奮が強く安全確保が困難な場合）：</div><div class="drug-item">　ハロペリドール（セレネース®）0.5〜1mg 経口/IM</div><div class="drug-item">　クエチアピン（セロクエル®）12.5〜25mg 経口（腎不全可）</div><div class="drug-warn">⚠ ベンゾジアゼピン系はせん妄を悪化させるリスクあり（アルコール離脱・てんかん以外では避ける）</div><div class="drug-warn">⚠ 身体拘束は最後の手段（転倒・褥瘡・廃用のリスク）</div></div>`
+      },
+      {
+        type:'single',
+        title:'Q2. せん妄の原因として尿路感染と疼痛不足が判明した。最も重要な対応は？',
+        choices:[
+          {l:'A',text:'原因への治療（抗菌薬開始・鎮痛強化）が最優先'},
+          {l:'B',text:'ハロペリドールを大量投与して鎮静を深める'},
+          {l:'C',text:'身体拘束を行い点滴が抜けないようにする'},
+          {l:'D',text:'ジアゼパムを静注して落ち着かせる'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！せん妄治療の最優先は「原因の除去」。尿路感染→抗菌薬開始、疼痛不足→アセトアミノフェンやNSAIDs（腎機能注意）でNRS<3を目標に疼痛管理。抗精神病薬は行動制御が困難な場合の補助に留める。ジアゼパム（D）はせん妄を悪化させる危険があります。',
+          wrong:'正解はA。原因治療が最優先。鎮静（B・D）は原因を取らずに行うと転帰が悪化します。身体拘束（C）は合併症リスクが高く最後の手段。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. せん妄予防のために入院患者に行うべき介入は？（複数選択）',
+        choices:[
+          {l:'A',text:'早期離床・リハビリテーション（ベッド上安静を避ける）'},
+          {l:'B',text:'睡眠の確保（昼夜リズムの維持・夜間の処置は最小限）'},
+          {l:'C',text:'水分・栄養管理（脱水の予防）'},
+          {l:'D',text:'全員にハロペリドールを予防投与する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！ABCDEF bundleに基づくせん妄予防：早期離床、睡眠覚醒リズムの維持、脱水予防、家族参加、不要なカテーテル・身体拘束の早期除去が有効。Dは誤り：ハロペリドールの予防投与はエビデンスがなく推奨されていません。',
+          partial:'A・B・Cが正解。Dは誤り。ハロペリドールの予防投与はエビデンスがありません。',
+          wrong:'A・B・Cが正解。Dは誤り。薬物によるせん妄予防は推奨されていません。'
+        }
+      }
+    ]
+  },
+
+  // ============================================================
+  // 10. 急性肺血栓塞栓症
+  // ============================================================
+  {
+    id:'pe',
+    icon:'🫀',
+    title:'急性肺血栓塞栓症（PE）',
+    subtitle:'呼吸困難・胸痛 → 肺塞栓症',
+    epoc:['呼吸困難','胸痛'],
+    difficulty:3,
+    outcome:'抗凝固療法・血栓溶解療法 → ICU/循環器内科',
+    patient:{name:'山本 由美子',age:55,sex:'女性',transport:'救急車',time:'10:20'},
+    vitals:[
+      {val:'37.2°C',label:'体温',warn:false},
+      {val:'114',label:'脈拍/分',warn:true},
+      {val:'90/58',label:'血圧 mmHg',warn:true},
+      {val:'88%',label:'SpO₂',warn:true}
+    ],
+    cc:'2週間前に右下腿骨折で手術を受けた。昨日から右下腿が腫れていた。今朝突然の息苦しさと胸痛が出現。',
+    steps:[
+      {
+        type:'multi',
+        title:'Q1. 肺血栓塞栓症を疑う根拠と初期評価は？（複数選択）',
+        choices:[
+          {l:'A',text:'Wells scoreでPEの事前確率を評価（手術後・DVT所見が高リスク）'},
+          {l:'B',text:'D-dimer測定（陰性なら低確率で除外可能、陽性でも確定診断にはならない）'},
+          {l:'C',text:'造影CT（CTPA）がPE診断のゴールドスタンダード'},
+          {l:'D',text:'全例に即時血栓溶解療法（tPA）を開始する'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！PEの診断フロー：Wells score→D-dimer（低確率）またはCTPA（中〜高確率）。D-dimerは感度高いが特異度低い（陰性は除外に有用、陽性は確定できない）。Dは誤り：血栓溶解療法は大量PE（ショック・低血圧）のみ適応。',
+          partial:'A・B・Cが正解。D（全例に血栓溶解）は誤り。血栓溶解は大量PEで循環動態不安定な場合のみ。',
+          wrong:'A・B・Cが正解。Dは誤り。血栓溶解療法は出血リスクが高く、適応は慎重に判断します。'
+        }
+      },
+      {
+        type:'exam',
+        title:'CTPA・検査結果',
+        content:'CTPA：<span class="positive">両側肺動脈主幹部に血栓（Saddle type PE）</span>\n右心拡大・心室中隔偏位（D-shape）あり\n\n心電図：<span class="positive">S1Q3T3パターン・右心負荷所見</span>\nBNP: 680↑　Troponin-I: 0.18↑（心筋障害）\nD-dimer: 28μg/mL↑',
+        drugOrder:`<div class="drug-box"><div class="drug-title">▼ 大量PE（ショック）の治療</div><div class="drug-item">【第一選択】全身性血栓溶解療法</div><div class="drug-item">　アルテプラーゼ（アクチバシン®）100mg IV 2時間かけて</div><div class="drug-item">　→ 投与中はヘパリンを一時中止</div><div class="drug-item">　→ 投与後aPTT<80秒になったらヘパリン再開</div><div class="drug-warn">⚠ 出血リスク（脳出血・術後10日以内・活動性出血）があれば禁忌</div><div class="drug-item">【血栓溶解禁忌の場合】外科的血栓摘除術 or カテーテル治療</div><div class="drug-item">【準大量PE（循環安定）の場合】ヘパリン持続静注のみ</div><div class="drug-note">ヘパリン：80U/kgボーラス→18U/kg/h持続→aPTT 60〜100秒を目標</div></div>`,
+        note:'大量PE（収縮期血圧<90mmHg）と準大量PE（右心負荷あり・循環安定）で治療方針が異なる。今回は大量PE（BP90/58+ショック）→血栓溶解適応'
+      },
+      {
+        type:'single',
+        title:'Q2. 大量PE（ショック状態）で血栓溶解の禁忌がない場合の第一選択治療は？',
+        choices:[
+          {l:'A',text:'アルテプラーゼ（tPA）100mg IV 2時間で投与'},
+          {l:'B',text:'ヘパリン持続静注のみ（血栓溶解は後で判断）'},
+          {l:'C',text:'直接経口抗凝固薬（DOAC：リバーロキサバン等）内服を開始'},
+          {l:'D',text:'まず下肢静脈エコーでDVTを確認してから治療'},
+        ],
+        correct:'A',
+        feedback:{
+          correct:'正解！大量PE（ショック/血行動態不安定）で血栓溶解禁忌がない場合、アルテプラーゼ100mg IV（2時間）が第一選択。ヘパリンだけ（B）では大量PEの死亡率を下げられません。DOACは急性ショック状態には不適切。DVTエコー（D）は治療を遅らせてはいけません。',
+          wrong:'正解はA。大量PEの第一選択は血栓溶解療法（tPA）。ヘパリン単独（B）では不十分。'
+        }
+      },
+      {
+        type:'multi',
+        title:'Q3. PE後の長期管理として正しいのは？（複数選択）',
+        choices:[
+          {l:'A',text:'抗凝固療法を少なくとも3ヶ月間継続（初発・一時的誘因あり）'},
+          {l:'B',text:'誘因が不明（特発性PE）の場合は長期抗凝固療法を検討'},
+          {l:'C',text:'DOACはワルファリンと比べ頭蓋内出血リスクが低く、第一選択として推奨'},
+          {l:'D',text:'PEを発症したら運動や早期離床は禁忌'},
+        ],
+        correct:['A','B','C'],
+        feedback:{
+          correct:'正解！A・B・Cが正解。PEの抗凝固期間：一時的誘因（手術・骨折）→3ヶ月。特発性→6ヶ月〜長期。再発リスク高→長期継続。DOACはワルファリンより管理が簡便で頭蓋内出血リスクが低く現在第一選択。Dは誤り：早期離床はDVT予防・回復促進に重要。',
+          partial:'A・B・Cが正解。Dは誤り。早期離床はPE後の回復に重要です。',
+          wrong:'A・B・Cが正解。Dは誤り。安静の長期化はDVT再発を促進します。'
+        }
+      }
+    ]
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  completedIds: JSON.parse(localStorage.getItem('er_p2_completed') || '[]'),
+  currentScenario: null,
+  currentStep: 0,
+  multiSel: [],
+  totalScore: 0,
+  maxScore: 0,
+};
+
+// ============================================================
+// HOME
+// ============================================================
+function renderHome() {
+  document.getElementById('sim').style.display = 'none';
+  document.getElementById('home').style.display = 'block';
+  document.getElementById('header-title').textContent = 'ERシミュレーター Phase2';
+  document.getElementById('header-score').textContent = '';
+  document.getElementById('progress').style.width = '0%';
+
+  const done = state.completedIds.length;
+  const total = SCENARIOS.length;
+  document.getElementById('home-prog-num').textContent = done + '/' + total;
+  document.getElementById('home-prog-text').textContent =
+    done === 0 ? 'まだシナリオを開始していません' :
+    done === total ? '🎉 Phase2全シナリオ完了！' :
+    done + '件完了 — 残り' + (total - done) + '件';
+  const circ = 144.5;
+  document.getElementById('home-ring').style.strokeDashoffset = circ - (done / total) * circ;
+
+  const list = document.getElementById('scenario-list');
+  list.innerHTML = '';
+  SCENARIOS.forEach(sc => {
+    const isDone = state.completedIds.includes(sc.id);
+    const diffLabel = ['','入門','標準','応用'][sc.difficulty];
+    const diffClass = ['','diff-1','diff-2','diff-3'][sc.difficulty];
+    const btn = document.createElement('button');
+    btn.className = 'scenario-card' + (isDone ? ' done' : '');
+    btn.innerHTML = `
+      <div class="sc-icon">${sc.icon}</div>
+      <div class="sc-body">
+        <div class="sc-title">${sc.title}</div>
+        <div class="sc-meta">${sc.subtitle}</div>
+        <div class="sc-tags">
+          <span class="sc-badge ${diffClass}">${diffLabel}</span>
+          ${sc.epoc.map(e => `<span class="sc-badge">${e}</span>`).join('')}
+        </div>
+      </div>
+      <span class="sc-arrow">${isDone ? '✓' : '›'}</span>
+    `;
+    btn.onclick = () => startScenario(sc.id);
+    list.appendChild(btn);
+  });
+}
+
+// ============================================================
+// SIMULATION
+// ============================================================
+function startScenario(id) {
+  const sc = SCENARIOS.find(s => s.id === id);
+  state.currentScenario = sc;
+  state.currentStep = 0;
+  state.multiSel = [];
+  state.totalScore = 0;
+  state.maxScore = 0;
+
+  document.getElementById('home').style.display = 'none';
+  document.getElementById('sim').style.display = 'block';
+  document.getElementById('header-title').textContent = sc.title;
+  document.getElementById('header-score').textContent = '';
+  document.getElementById('progress').style.width = '5%';
+  renderStep(0);
+}
+
+function renderStep(stepIdx) {
+  const sc = state.currentScenario;
+  if (stepIdx > sc.steps.length) { renderFinal(); return; }
+  if (stepIdx === 0) { renderPatientIntro(); return; }
+
+  const step = sc.steps[stepIdx - 1];
+  const main = document.getElementById('sim-main');
+  main.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'screen active';
+
+  const totalScreens = sc.steps.length + 2;
+  let dots = '';
+  for (let i = 0; i < totalScreens - 1; i++) {
+    let cls = i < stepIdx ? 'done' : i === stepIdx ? 'cur' : '';
+    dots += `<div class="step-dot ${cls}"></div>`;
+  }
+  div.innerHTML = `<div class="step-indicator">${dots}<span class="step-lbl">STEP ${stepIdx + 1} / ${totalScreens}</span></div>`;
+
+  if (step.type === 'exam') {
+    div.innerHTML += buildExamHTML(step);
+    const nb = document.createElement('button');
+    nb.className = 'next-btn'; nb.style.display = 'block';
+    nb.textContent = '次へ →';
+    nb.onclick = () => { state.currentStep++; renderStep(state.currentStep); };
+    div.appendChild(nb);
+  } else if (step.type === 'multi') {
+    div.innerHTML += buildMultiHTML(step, stepIdx);
+    div.querySelector('#next-' + stepIdx).onclick = () => { state.currentStep++; renderStep(state.currentStep); };
+    state.multiSel = [];
+  } else if (step.type === 'single') {
+    div.innerHTML += buildSingleHTML(step, stepIdx);
+    div.querySelector('#next-' + stepIdx).onclick = () => { state.currentStep++; renderStep(state.currentStep); };
+  }
+
+  main.appendChild(div);
+  const pct = (stepIdx / (sc.steps.length + 1)) * 90 + 5;
+  document.getElementById('progress').style.width = pct + '%';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderPatientIntro() {
+  const sc = state.currentScenario;
+  const main = document.getElementById('sim-main');
+  main.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'screen active';
+  const totalScreens = sc.steps.length + 2;
+
+  div.innerHTML = `
+    <div class="step-indicator">
+      <div class="step-dot cur"></div>
+      ${Array(totalScreens - 2).fill('<div class="step-dot"></div>').join('')}
+      <span class="step-lbl">STEP 1 / ${totalScreens}</span>
+    </div>
+    <div class="epoc-label">${sc.epoc.map(e => `<span class="epoc-pill">${e}</span>`).join('')}</div>
+    <div class="patient-card">
+      <div class="patient-hd">
+        <div>
+          <div class="patient-name">${sc.patient.name}</div>
+          <div class="patient-meta">${sc.patient.age}歳・${sc.patient.sex}　${sc.patient.transport}　${sc.patient.time}</div>
+        </div>
+        <span class="arrival-tag">来院</span>
+      </div>
+      <div class="vitals-grid">
+        ${sc.vitals.map(v => `<div class="vital"><div class="vital-val ${v.warn ? 'warn' : 'ok'}">${v.val}</div><div class="vital-label">${v.label}</div></div>`).join('')}
+      </div>
+    </div>
+    <div class="cc">${sc.cc}</div>
+  `;
+  const nb = document.createElement('button');
+  nb.className = 'next-btn'; nb.style.display = 'block';
+  nb.textContent = '初期対応を開始する →';
+  nb.onclick = () => { state.currentStep++; renderStep(state.currentStep); };
+  div.appendChild(nb);
+  main.appendChild(div);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildExamHTML(step) {
+  const contentLines = step.content.split('\n').map(l => `<div>${l}</div>`).join('');
+  const drugHtml = step.drugOrder || '';
+  const noteHtml = step.note ? `<div class="info-note"><div class="card-lbl">📌 臨床ポイント</div>${step.note}</div>` : '';
+  const kpHtml = step.keypoint ? `<div class="keypoint">${step.keypoint}</div>` : '';
+  return `
+    <div class="info-card">
+      <div class="card-lbl">${step.title}</div>
+      ${contentLines}
+      ${drugHtml}
+    </div>
+    ${noteHtml}${kpHtml}
+  `;
+}
+
+function buildMultiHTML(step, idx) {
+  return `
+    <div class="sec-lbl">${step.title}</div>
+    <p class="multi-hint">※正しいと思うものを全て選択してください</p>
+    <div class="choices" id="choices-${idx}">
+      ${step.choices.map(c => `<button class="choice-btn" data-letter="${c.l}" onclick="toggleMulti(this)"><span class="choice-letter">${c.l}</span><span>${c.text}</span></button>`).join('')}
+    </div>
+    <button class="submit-btn" id="submit-${idx}" onclick="checkMulti(${idx})">回答する</button>
+    <div class="feedback" id="fb-${idx}"></div>
+    <button class="next-btn" id="next-${idx}">次へ →</button>
+  `;
+}
+
+function buildSingleHTML(step, idx) {
+  return `
+    <div class="sec-lbl">${step.title}</div>
+    <div class="choices" id="choices-${idx}">
+      ${step.choices.map(c => `<button class="choice-btn" data-letter="${c.l}" onclick="selectSingle(this,${idx})"><span class="choice-letter">${c.l}</span><span>${c.text}</span></button>`).join('')}
+    </div>
+    <div class="feedback" id="fb-${idx}"></div>
+    <button class="next-btn" id="next-${idx}">次へ →</button>
+  `;
+}
+
+function toggleMulti(btn) {
+  if (btn.disabled) return;
+  const l = btn.dataset.letter;
+  const idx = state.multiSel.indexOf(l);
+  if (idx > -1) { state.multiSel.splice(idx, 1); btn.classList.remove('sel'); }
+  else { state.multiSel.push(l); btn.classList.add('sel'); }
+}
+
+function checkMulti(stepIdx) {
+  if (state.multiSel.length === 0) return;
+  const step = state.currentScenario.steps[stepIdx - 1];
+  const correct = step.correct;
+  const sel = state.multiSel;
+  document.querySelectorAll(`#choices-${stepIdx} .choice-btn`).forEach(b => b.disabled = true);
+  document.getElementById('submit-' + stepIdx).disabled = true;
+  document.querySelectorAll(`#choices-${stepIdx} .choice-btn`).forEach(b => {
+    const l = b.dataset.letter;
+    if (correct.includes(l) && sel.includes(l)) b.className = 'choice-btn correct';
+    else if (!correct.includes(l) && sel.includes(l)) b.className = 'choice-btn wrong';
+    else if (correct.includes(l)) b.className = 'choice-btn reveal';
+    else b.className = 'choice-btn';
+  });
+  const allCorrect = correct.every(c => sel.includes(c)) && sel.every(s => correct.includes(s));
+  const partial = correct.some(c => sel.includes(c)) && sel.every(s => correct.includes(s));
+  const type = allCorrect ? 'correct' : partial ? 'partial' : 'wrong';
+  if (allCorrect) state.totalScore++;
+  state.maxScore++;
+  showFeedback(stepIdx, type, step.feedback[type] || step.feedback.wrong);
+  document.getElementById('next-' + stepIdx).style.display = 'block';
+  updateScore();
+}
+
+function selectSingle(btn, stepIdx) {
+  if (btn.disabled) return;
+  const step = state.currentScenario.steps[stepIdx - 1];
+  const val = btn.dataset.letter;
+  document.querySelectorAll(`#choices-${stepIdx} .choice-btn`).forEach(b => b.disabled = true);
+  const isCorrect = val === step.correct;
+  btn.className = 'choice-btn ' + (isCorrect ? 'correct' : 'wrong');
+  if (!isCorrect) {
+    document.querySelectorAll(`#choices-${stepIdx} .choice-btn`).forEach(b => {
+      if (b.dataset.letter === step.correct) b.className = 'choice-btn reveal';
+    });
+  }
+  if (isCorrect) state.totalScore++;
+  state.maxScore++;
+  showFeedback(stepIdx, isCorrect ? 'correct' : 'wrong', step.feedback[isCorrect ? 'correct' : 'wrong']);
+  document.getElementById('next-' + stepIdx).style.display = 'block';
+  updateScore();
+}
+
+function showFeedback(idx, type, text) {
+  const fb = document.getElementById('fb-' + idx);
+  fb.className = 'feedback ' + type;
+  const label = type === 'correct' ? '正解！' : type === 'partial' ? '部分正解' : '不正解';
+  fb.innerHTML = `<span class="fb-badge">${label}</span><br>${text}`;
+  fb.style.display = 'block';
+}
+
+function updateScore() {
+  document.getElementById('header-score').textContent = state.totalScore + '/' + state.maxScore;
+}
+
+// ============================================================
+// FINAL
+// ============================================================
+function renderFinal() {
+  const sc = state.currentScenario;
+  document.getElementById('progress').style.width = '100%';
+  const pct = state.maxScore > 0 ? state.totalScore / state.maxScore : 0;
+  const msgs = [
+    '解説をもう一度読み直して復習しましょう。薬剤量の暗記より「なぜそうするか」を理解することが大切です。',
+    '惜しい判断がありました。ガイドラインのポイントを確認してください。',
+    '良い判断力です！もう少しで完璧です。',
+    '完璧な対応です！このレベルで現場に出られます。'
+  ];
+  const msgIdx = pct < 0.4 ? 0 : pct < 0.65 ? 1 : pct < 0.9 ? 2 : 3;
+  const circ = 283.0;
+  const offset = circ - pct * circ;
+
+  const main = document.getElementById('sim-main');
+  main.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'screen active';
+  div.innerHTML = `
+    <div class="final-wrap">
+      <div class="outcome-banner">
+        <div class="outcome-lbl">OUTCOME</div>
+        <div class="outcome-txt">${sc.outcome}</div>
+      </div>
+      <div class="score-ring">
+        <svg viewBox="0 0 100 100">
+          <circle class="score-track" cx="50" cy="50" r="45"/>
+          <circle class="score-fill" id="score-fill" cx="50" cy="50" r="45"
+            stroke-dasharray="${circ}" stroke-dashoffset="${circ}"/>
+        </svg>
+        <div class="score-num">${state.totalScore}<span class="score-denom">/${state.maxScore}</span></div>
+      </div>
+      <div class="final-msg">${msgs[msgIdx]}</div>
+      <div style="margin-bottom:16px">
+        <p style="font-size:12px;color:var(--hint);margin-bottom:8px;font-family:'IBM Plex Mono',monospace">AI振り返り（任意）</p>
+        <textarea id="ai-q" placeholder="このシナリオで疑問に思ったこと、薬剤量の詳細、鑑別診断など何でも質問できます"></textarea>
+        <button class="submit-btn" id="ai-btn" onclick="askAI()">AIに質問する</button>
+        <div class="loading-dots" id="ai-loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span style="margin-left:4px">解説を生成中...</span></div>
+        <div class="ai-resp" id="ai-resp"><div class="card-lbl">AI解説</div><div id="ai-resp-text"></div></div>
+      </div>
+      <div class="action-btns">
+        <button class="btn-primary" onclick="completeAndHome()">完了してホームへ戻る</button>
+        <button class="btn-secondary" onclick="startScenario('${sc.id}')">もう一度プレイ</button>
+      </div>
+    </div>
+  `;
+  main.appendChild(div);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => {
+    const el = document.getElementById('score-fill');
+    if (el) el.style.strokeDashoffset = offset;
+  }, 300);
+}
+
+function completeAndHome() {
+  const sc = state.currentScenario;
+  if (!state.completedIds.includes(sc.id)) {
+    state.completedIds.push(sc.id);
+    try { localStorage.setItem('er_p2_completed', JSON.stringify(state.completedIds)); } catch(e) {}
+  }
+  renderHome();
+}
+
+async function askAI() {
+  const q = document.getElementById('ai-q').value.trim();
+  if (!q) return;
+  document.getElementById('ai-btn').disabled = true;
+  document.getElementById('ai-loading').classList.add('show');
+  document.getElementById('ai-resp').style.display = 'none';
+  const sc = state.currentScenario;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'あなたは日本の救急専門医・指導医です。初期研修医が救急ERシミュレーターを終えた後の振り返りに答えています。日本のガイドライン（Sepsis-3・アナフィラキシーガイドライン2022・JATEC・GOLD2022・日本脳卒中ガイドライン等）に基づき、薬剤量・投与方法・処置の手順を具体的に答えてください。現場で即使える実践的な知識を優先し、350〜450字で回答してください。シナリオ：' + sc.title,
+        messages: [{ role: 'user', content: q }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content || []).map(i => i.text || '').join('') || 'エラーが発生しました。';
+    document.getElementById('ai-resp-text').textContent = text;
+    document.getElementById('ai-resp').style.display = 'block';
+  } catch(e) {
+    document.getElementById('ai-resp-text').textContent = 'API接続エラーが発生しました。';
+    document.getElementById('ai-resp').style.display = 'block';
+  }
+  document.getElementById('ai-loading').classList.remove('show');
+  document.getElementById('ai-btn').disabled = false;
+}
+
+// INIT
+renderHome();
+</script>
+</body>
+</html>
